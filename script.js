@@ -1,6 +1,6 @@
 // Settings
 const MODEL = "model/";        // folder with model.json, metadata.json and weights.bin
-const SURE = 0.8;              // from this certainty on, a key counts as recognised
+const SURE = 0.9;              // from this certainty on, a key counts as recognised
 const HOLD = 700;              // how long (ms) the model has to stay certain
 const DOUBT_AFTER = 3000;      // after this many ms without certainty, show a tip
 const CLEAR_AFTER = 3000;      // after this many ms without a key, go back to the start text
