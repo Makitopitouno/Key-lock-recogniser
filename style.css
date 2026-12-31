@@ -1,80 +1,207 @@
-:root {
-  --bg: #0f0f10;
-  --fg: #f4f4f5;
-  --accent: #5b8cff;
-  --muted: #9a9aa2;
+@font-face {
+  font-family: "Key Hand";
+  src: url("art/handwriting.woff2") format("woff2");
 }
 
-* {
-  box-sizing: border-box;
+:root {
+  --paper: #ffffff;
+  --pen: #1d1d1f;
+  --marker: #d02650;
+  --ring: #f78fb0; /* dotted line and the big circle behind it */
+  --key: var(--paper); /* script.js sets this to the colour of the recognised key */
 }
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
 
 body {
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: var(--bg);
-  color: var(--fg);
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  background: var(--paper);
+  color: var(--pen);
+  font: 1.25rem/1.3 "Key Hand", "Segoe Print", "Comic Sans MS", cursive;
 }
 
-header {
-  padding: 2rem 1.5rem 1rem;
-  text-align: center;
+/* The whole screen takes the colour of the key */
+#flood {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--key);
+  clip-path: circle(0 at var(--x, 50%) var(--y, 50%));
 }
-
-header h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.75rem;
-}
-
-header p {
-  color: var(--muted);
-  margin: 0;
+body[data-state="found"] #flood {
+  clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
+  transition: clip-path .5s ease-out;
 }
 
 main {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) .75rem max(1.25rem, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-rows: auto 1fr auto;
   gap: 1rem;
-  padding: 1rem;
 }
 
-#input-section {
+/* The marker lettering and the text share one cell, so the camera does not jump */
+#words { display: grid; }
+#art, #text { grid-area: 1 / 1; }
+#art { display: flex; flex-direction: column; gap: .5rem; }
+#art img { display: block; width: 100%; height: auto; }
+/* Sits next to the dot of the question mark */
+#art #art-hint { width: 78%; margin-top: -1rem; }
+#words[data-art="off"] #art { visibility: hidden; }
+#words[data-art="on"] #text { opacity: 0; pointer-events: none; }
+h1 {
+  color: var(--marker);
+  font-size: clamp(2.4rem, 14vw, 5rem);
+  padding-left: .08em;
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+body[data-state="found"] h1 { color: inherit; }
+#hint { margin-top: 1.5rem; font-size: 1.15rem; }
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
+
+/* Camera: a big soft circle, a dotted line on top and the camera inside */
+#circle {
+  --size: min(70vw, 36svh, 24rem);
+  place-self: center;
   position: relative;
+  width: var(--size);
+  height: var(--size);
+  padding: calc(var(--size) * .04);
+}
+#circle::before {
+  content: "";
+  position: absolute;
+  inset: -7%;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--ring);
+  opacity: .25;
+}
+#dots { position: absolute; inset: 0; overflow: visible; }
+/* script.js draws 72 dots. "on" shows how certain the model is, --near grows them under a finger or mouse */
+#dots circle {
+  fill: var(--ring);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(calc(1 + var(--near, 0) * 1.6));
+  transition: transform .2s, fill .2s;
+}
+#dots .on { fill: var(--marker); transform: scale(calc(1.6 + var(--near, 0))); }
+body[data-state="found"] #dots .on { fill: var(--paper); }
+body[data-state="found"] { --ring: var(--paper); }
+body[data-state="found"] #circle::before { opacity: .35; }
+#view { display: block; width: 100%; height: 100%; border-radius: 50%; }
+#start {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: var(--paper);
+  padding: 0 12%;
+  font-size: 1.9rem;
+}
+#start:disabled { cursor: progress; }
+
+/* Looking for one key: words with a marker stroke behind them */
+#search { padding-top: 1rem; }
+h2 { font-size: clamp(1.2rem, 5.6vw, 1.45rem); font-weight: 400; margin-bottom: .25rem; }
+#tags { --tag-size: clamp(1.15rem, 5.2vw, 1.4rem); }
+#tags { display: flex; flex-wrap: wrap; gap: 0 min(8vw, 3rem); }
+#tags button {
+  position: relative;
+  z-index: 0;
+  min-height: 2.9rem;
+  padding: 0 .35em;
+  font-size: var(--tag-size);
+  transition: font-size .2s;
+  white-space: nowrap;
+}
+#tags button::before {
+  content: "";
+  position: absolute;
+  inset: .85rem 0 .7rem;
+  z-index: -1;
+  background: var(--tag);
+  -webkit-mask: url("art/stroke-1.webp") center / 100% 100%;
+  mask: url("art/stroke-1.webp") center / 100% 100%;
+}
+#tags button:nth-child(even)::before {
+  -webkit-mask-image: url("art/stroke-2.webp");
+  mask-image: url("art/stroke-2.webp");
+}
+/* On a coloured screen the strokes become white, so they stay visible */
+body[data-state="found"] #tags button::before { background: var(--paper); }
+/* Looking for one key: that word grows, the strokes of the other keys fade */
+#tags button[aria-pressed="true"] { font-size: calc(var(--tag-size) * 1.2); }
+#tags button[aria-pressed="true"]::before { inset-block: .65rem .5rem; }
+#tags button::before { transition: opacity .2s; }
+#tags:has([aria-pressed="true"]) button[aria-pressed="false"]::before { opacity: .25; }
+
+@media (min-width: 800px) {
+  main { max-width: 90rem; padding-inline: 2.5rem; }
+  /* One line across the page. The widths keep the letters equally tall */
+  #art { flex-flow: row wrap; gap: 1.25rem 4%; align-items: flex-start; }
+  #art img:nth-child(1) { width: 29.6%; }
+  #art img:nth-child(2) { width: 32.1%; }
+  #art img:nth-child(3) { width: 30.2%; }
+  #art #art-hint { width: 30%; margin-top: 0; }
+  h1 { font-size: min(5vw, 4.5rem); }
+  #hint { font-size: 1.7rem; }
+  #circle { --size: min(40vw, 46svh); }
+  #start { font-size: 2.4rem; }
+  h2 { font-size: 1.8rem; }
+  #tags { --tag-size: 1.6rem; }
 }
 
-video, canvas {
-  max-width: 100%;
-  border-radius: 12px;
+/* Phone: scrolling makes the title smaller, the circle bigger and brings up the search.
+   script.js sets --p from 0 (top of the page) to 1 (scrolled down) */
+@media (max-width: 799px) and (orientation: portrait) {
+  body {
+    --p: 0;
+    --w: min(100vw - 1.5rem, 32.5rem);
+    --title: calc(var(--w) * .903 + 8px);           /* height of the full title */
+    --small: .45;                                   /* size of the title after scrolling */
+    --peek: .85rem;                                 /* how much of "Looking for" shows at first */
+    --search: 9rem;                                 /* height of the search after scrolling */
+    --from: clamp(9rem, 100svh - var(--title) - 5.5rem, 60vw);
+    --to: calc(min(var(--w), 100svh - var(--title) * var(--small) - var(--search) - 2.5rem) / 1.14);
+    display: block;
+    height: calc(100svh + 20rem);                   /* 20rem is the scroll distance */
+  }
+  main {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding-bottom: calc(var(--peek) + (var(--search) - var(--peek)) * var(--p));
+  }
+  #words { flex: none; height: calc(var(--title) * (1 - (1 - var(--small)) * var(--p))); }
+  #art { transform: scale(calc(1 - (1 - var(--small)) * var(--p))); transform-origin: 0 0; }
+  h1 { font-size: calc(14vw - 5.5vw * var(--p)); }
+  #hint { margin-top: calc(1.5rem - .9rem * var(--p)); }
+  #circle { --size: calc(var(--from) + (var(--to) - var(--from)) * var(--p)); flex: none; margin: auto; }
+  #search {
+    position: absolute;
+    inset: auto .75rem 0;
+    padding: 0 0 max(1rem, env(safe-area-inset-bottom));
+    transform: translateY(calc((100% - var(--peek)) * (1 - var(--p))));
+  }
 }
 
-#result-section {
-  min-height: 2rem;
-  font-size: 1.1rem;
-  text-align: center;
-}
-
-button {
-  background: var(--accent);
-  color: white;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
-button:hover {
-  opacity: 0.9;
-}
-
-footer {
-  text-align: center;
-  padding: 1rem;
-  color: var(--muted);
-  font-size: 0.8rem;
+@media (prefers-reduced-motion: reduce) {
+  *, ::before { transition: none !important; }
+  #dots circle { --near: 0 !important; }
 }
