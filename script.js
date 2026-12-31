@@ -3,6 +3,8 @@ const MODEL = "model/";        // folder with model.json, metadata.json and weig
 const SURE = 0.8;              // from this certainty on, a key counts as recognised
 const HOLD = 700;              // how long (ms) the model has to stay certain
 const DOUBT_AFTER = 3000;      // after this many ms without certainty, show a tip
+const CLEAR_AFTER = 3000;      // after this many ms without a key, go back to the start text
+const TEST = new URLSearchParams(location.search).has("test"); // index.html?test: show what the model sees
 const DEMO = new URLSearchParams(location.search).has("demo"); // index.html?demo: test without a model
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +16,7 @@ let running = false;
 let wanted = null;   // the key you are looking for
 let shown = null;    // the class that is on screen now
 let average = {};    // average probability per class
-let candidate = null, since = 0, doubtSince = 0;
+let candidate = null, since = 0, doubtSince = 0, emptySince = 0;
 
 /* ---------- Screen ---------- */
 
@@ -120,9 +122,22 @@ document.documentElement.addEventListener("pointerleave", releaseDots);
 
 function resetScan() {
   average = {};
+  emptySince = 0;
   showCertainty(0);
   candidate = null;
   doubtSince = 0;
+}
+
+// Only with ?test: the certainty of every class, highest first
+function showNumbers() {
+  let box = $("numbers");
+  if (!box) {
+    box = document.createElement("pre");
+    box.id = "numbers";
+    document.body.append(box);
+  }
+  box.textContent = Object.entries(average).sort((a, b) => b[1] - a[1])
+    .map(([label, chance]) => `${String(Math.round(chance * 100)).padStart(3)}%  ${label}`).join("\n");
 }
 
 // Handles one prediction. The average keeps the screen calm.
@@ -135,13 +150,17 @@ function judge(predictions, now) {
 
   showCertainty(label === clean(EMPTY_LABEL) ? 0 : chance);
 
-  // Nothing in view: the last answer stays on screen
+  if (TEST) showNumbers();
+
+  // Nothing in view: the last answer stays on screen for a moment
   if (label === clean(EMPTY_LABEL)) {
     candidate = null;
     doubtSince = 0;
-    if (shown === null) show(null);
+    emptySince ||= now;
+    if (shown === null || now - emptySince > CLEAR_AFTER) show(null);
     return;
   }
+  emptySince = 0;
 
   if (chance < SURE) {
     candidate = null;

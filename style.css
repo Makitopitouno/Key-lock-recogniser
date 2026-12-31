@@ -163,6 +163,18 @@ body[data-state="found"] #tags button::before { background: var(--paper); }
   #tags { --tag-size: 1.6rem; }
 }
 
+/* Only with ?test */
+#numbers {
+  position: fixed;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  padding: .5rem .75rem;
+  background: #000000;
+  color: #ffffff;
+  font: .8rem/1.4 monospace;
+}
+
 /* Phone: scrolling makes the title smaller, the circle bigger and brings up the search.
    script.js sets --p from 0 (top of the page) to 1 (scrolled down) */
 @media (max-width: 799px) and (orientation: portrait) {
