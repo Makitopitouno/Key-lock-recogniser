@@ -1,10 +1,9 @@
 // Settings
 const MODEL = "model/";        // folder with model.json, metadata.json and weights.bin
-const SURE = 0.9;              // from this certainty on, a key counts as recognised
+const SURE = 0.8;              // from this certainty on, a key counts as recognised
 const HOLD = 700;              // how long (ms) the model has to stay certain
 const DOUBT_AFTER = 3000;      // after this many ms without certainty, show a tip
 const CLEAR_AFTER = 3000;      // after this many ms without a key, go back to the start text
-const TEST = new URLSearchParams(location.search).has("test"); // index.html?test: show what the model sees
 const DEMO = new URLSearchParams(location.search).has("demo"); // index.html?demo: test without a model
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +61,7 @@ function show(label, announce = true) {
   document.body.style.setProperty("--key", key.color);
   document.body.dataset.state = "found";
   if (wanted) say("Yes, this is it", `This opens ${key.opens}.`);
-  else say(`This opens ${key.opens}`, "Hold another key in the circle to continue.");
+  else say(`This opens ${key.opens}`, "Show another key to continue.");
   if (announce) navigator.vibrate?.([120, 60, 120]);
 }
 
@@ -128,16 +127,26 @@ function resetScan() {
   doubtSince = 0;
 }
 
-// Only with ?test: the certainty of every class, highest first
-function showNumbers() {
-  let box = $("numbers");
-  if (!box) {
-    box = document.createElement("pre");
-    box.id = "numbers";
-    document.body.append(box);
-  }
-  box.textContent = Object.entries(average).sort((a, b) => b[1] - a[1])
-    .map(([label, chance]) => `${String(Math.round(chance * 100)).padStart(3)}%  ${label}`).join("\n");
+// The grid with the certainty of every class
+const rows = {};
+let numbersAt = 0;
+
+function addRow(label) {
+  const key = KEYS.find((k) => clean(k.label) === label);
+  const row = document.createElement("li"), name = document.createElement("span"), chance = document.createElement("b");
+  name.textContent = key ? key.name : label[0].toUpperCase() + label.slice(1);
+  chance.textContent = "0%";
+  row.append(name, chance);
+  $("numbers").append(row);
+  rows[label] = chance;
+}
+[...KEYS.map((k) => clean(k.label)), clean(EMPTY_LABEL)].forEach(addRow);
+
+function showNumbers(now) {
+  if (now - numbersAt < 200) return; // five times a second, so you can read it
+  numbersAt = now;
+  for (const label in average) if (!rows[label]) addRow(label);
+  for (const label in rows) rows[label].textContent = `${Math.round((average[label] ?? 0) * 100)}%`;
 }
 
 // Handles one prediction. The average keeps the screen calm.
@@ -150,7 +159,7 @@ function judge(predictions, now) {
 
   showCertainty(label === clean(EMPTY_LABEL) ? 0 : chance);
 
-  if (TEST) showNumbers();
+  showNumbers(now);
 
   // Nothing in view: the last answer stays on screen for a moment
   if (label === clean(EMPTY_LABEL)) {
@@ -256,6 +265,9 @@ async function startCamera() {
 
 function stopCamera() {
   running = false;
+  average = {};
+  showNumbers(Infinity);
+  numbersAt = 0;
   showCertainty(0);
   $("webcam").srcObject?.getTracks().forEach((track) => track.stop());
   $("webcam").srcObject = null;
@@ -275,6 +287,8 @@ function followScroll() {
 addEventListener("scroll", followScroll, { passive: true });
 addEventListener("resize", followScroll);
 followScroll();
+
+$("down").onclick = () => scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
 
 // Reaching a tag with the keyboard also brings the search into view
 $("tags").addEventListener("focusin", (event) => {

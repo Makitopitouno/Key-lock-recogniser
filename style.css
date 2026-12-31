@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Key Hand";
-  src: url("art/handwriting.woff2") format("woff2");
+  src: url("art/handwriting.woff2?v=10") format("woff2");
 }
 
 :root {
@@ -157,36 +157,47 @@ body[data-state="found"] #tags button::before { background: var(--paper); }
   #art #art-hint { width: 30%; margin-top: 0; }
   h1 { font-size: min(5vw, 4.5rem); }
   #hint { font-size: 1.7rem; }
-  #circle { --size: min(40vw, 46svh); }
+  #circle { --size: min(34vw, 46svh); }
   #start { font-size: 2.4rem; }
   h2 { font-size: 1.8rem; }
   #tags { --tag-size: 1.6rem; }
 }
 
-/* Only with ?test */
+/* Certainty per class: a grid with lines on the inside only */
+#words, #circle, #numbers, #search { grid-column: 1; }
+#words { grid-row: 1; }
+#circle, #numbers { grid-row: 2; }
+#search { grid-row: 3; }
 #numbers {
-  position: fixed;
-  bottom: 0;
-  right: 0;
-  z-index: 2;
-  padding: .5rem .75rem;
-  background: #000000;
-  color: #ffffff;
-  font: .8rem/1.4 monospace;
+  --rule: color-mix(in srgb, var(--pen) 28%, transparent);
+  place-self: center end;
+  width: min(17rem, (100vw - min(34vw, 46svh) * 1.14) / 2 - 3.5rem);
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-auto-rows: 2.4rem;
+  font: clamp(.72rem, 1.2vw, .92rem)/1 monospace;
 }
+#numbers li { display: grid; grid-template-columns: 1fr 5ch; white-space: nowrap; }
+#numbers li + li { border-top: 1px solid var(--rule); }
+#numbers span, #numbers b { display: flex; align-items: center; padding: 0 .4em; font-weight: 400; }
+#numbers b { justify-content: flex-end; border-left: 1px solid var(--rule); }
 
-/* Phone: scrolling makes the title smaller, the circle bigger and brings up the search.
+#down { display: none; }
+
+/* Phone: scrolling makes the title smaller, the circle bigger and brings up the grid and the search.
    script.js sets --p from 0 (top of the page) to 1 (scrolled down) */
 @media (max-width: 799px) and (orientation: portrait) {
   body {
     --p: 0;
     --w: min(100vw - 1.5rem, 32.5rem);
     --title: calc(var(--w) * .903 + 8px);           /* height of the full title */
-    --small: .45;                                   /* size of the title after scrolling */
-    --peek: .85rem;                                 /* how much of "Looking for" shows at first */
-    --search: 9rem;                                 /* height of the search after scrolling */
-    --from: clamp(9rem, 100svh - var(--title) - 5.5rem, 60vw);
-    --to: calc(min(var(--w), 100svh - var(--title) * var(--small) - var(--search) - 2.5rem) / 1.14);
+    --small: .28;                                   /* size of the title after scrolling */
+    --peek: 2.9rem;                                 /* the line "Looking for" with the arrow */
+    --table: 4.5rem;                                /* height of the grid after scrolling */
+    --search: 8.4rem;                               /* height of the search after scrolling */
+    --from: calc(min(66vw, 100svh - var(--title) - var(--peek) - 2.5rem) / 1.14);
+    --to: calc(min(var(--w), 100svh - var(--title) * var(--small) - var(--table) - var(--search) - 7rem) / 1.14);
     display: block;
     height: calc(100svh + 20rem);                   /* 20rem is the scroll distance */
   }
@@ -202,18 +213,47 @@ body[data-state="found"] #tags button::before { background: var(--paper); }
   }
   #words { flex: none; height: calc(var(--title) * (1 - (1 - var(--small)) * var(--p))); }
   #art { transform: scale(calc(1 - (1 - var(--small)) * var(--p))); transform-origin: 0 0; }
-  h1 { font-size: calc(14vw - 5.5vw * var(--p)); }
-  #hint { margin-top: calc(1.5rem - .9rem * var(--p)); }
+  h1 { font-size: calc(14vw - 7.2vw * var(--p)); }
+  #hint { font-size: calc(1.15rem - .15rem * var(--p)); margin-top: calc(1.5rem - 1.2rem * var(--p)); line-height: 1.2; }
   #circle { --size: calc(var(--from) + (var(--to) - var(--from)) * var(--p)); flex: none; margin: auto; }
+  #numbers {
+    flex: none;
+    place-self: auto;
+    width: auto;
+    height: calc(var(--table) * var(--p));
+    margin: calc(2.25rem * var(--p)) calc(14vw - 1.2rem) calc(2.75rem * var(--p)); /* white space around the grid */
+    overflow: clip;
+    grid-template: repeat(3, 1fr) / 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-rows: auto;
+    font-size: .68rem;
+    opacity: calc(var(--p) * 2 - 1);
+  }
+  #numbers li:nth-child(3n + 1) { border-top: 0; }
+  #numbers li:nth-child(n + 4) { border-left: 1px solid var(--rule); }
   #search {
     position: absolute;
     inset: auto .75rem 0;
     padding: 0 0 max(1rem, env(safe-area-inset-bottom));
     transform: translateY(calc((100% - var(--peek)) * (1 - var(--p))));
   }
+  #tags { opacity: calc(var(--p) * 5); }           /* hidden until you scroll */
+  #tags button { min-height: 2.5rem; }
+  #tags button::before { inset-block: .65rem .5rem; }
+  #tags button[aria-pressed="true"]::before { inset-block: .45rem .3rem; }
+  #search-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  #down {
+    display: block;
+    padding: 0 .5rem;
+    opacity: calc(1 - var(--p) * 2);
+  }
+  #down svg { display: block; width: 1.6rem; height: 2.1rem; animation: nudge 1.6s ease-in-out infinite; }
+  #down path { fill: none; stroke: var(--marker); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+  body[data-state="found"] #down path { stroke: var(--pen); }
 }
+@keyframes nudge { 50% { transform: translateY(.35rem); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before { transition: none !important; }
+  *, ::before { transition: none !important; animation: none !important; }
   #dots circle { --near: 0 !important; }
 }
